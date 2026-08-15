@@ -42,7 +42,7 @@ project: MesaChef Platform
 method: SDD
 architecture: modular-monolith
 current_spec: "002-A"
-execution_mode: implementation
+execution_mode: documentation
 auto_advance: false
 auto_commit: false
 auto_push: false
@@ -53,10 +53,11 @@ development_database: "SQLite ou PostgreSQL 14 local"
 preproduction_database: "PostgreSQL 14"
 ```
 
-O modo acima mantém a 002-A ativa durante sua implementação incremental. A
+O modo acima registra a reconciliação documental após a auditoria da 002-A3. A
 002-A1 e a 002-A2 estão concluídas nos respectivos escopos autorizados. A
-002-A3 permanece bloqueada e depende de nova autorização humana; esta execução
-não a libera nem a inicia automaticamente.
+002-A3 está `EM_CORRECAO`, e sua correção é a única próxima execução autorizada.
+002-A4, 002-B e a SPEC 003 permanecem bloqueadas. Este modo documental não
+autoriza alterar código, migration, banco ou histórico Git.
 
 ### Modos possíveis
 
@@ -124,6 +125,7 @@ Estados permitidos:
 - `EM_ESPECIFICACAO`;
 - `PRONTA_PARA_IMPLEMENTAR`;
 - `EM_IMPLEMENTACAO`;
+- `EM_CORRECAO`;
 - `EM_VALIDACAO`;
 - `CONCLUIDA`;
 - `BLOQUEADA`;
@@ -139,7 +141,7 @@ active_spec:
   file: "docs/sdd/002/002-a-persistencia-migrations.md"
   state: "EM_IMPLEMENTACAO"
   owner: "Alex"
-  objective: "Preservar 002-A1 e 002-A2 concluídas e aguardar autorização humana explícita antes de iniciar 002-A3 ou 002-A4."
+  objective: "Preservar 002-A1/002-A2 concluídas e corrigir exclusivamente a 002-A3 antes de qualquer avanço."
   parent_spec:
     id: "002"
     state: "EM_ESPECIFICACAO"
@@ -152,13 +154,15 @@ active_spec:
     "002-F": "BLOQUEADA"
     "002-G": "BLOQUEADA"
   subincrement_control:
-    last_completed: "002-A3"
-    next_planned: "002-A4"
-    next_authorized: false
+    last_completed: "002-A2"
+    next_planned: "002-A3_CORRECAO"
+    next_authorized: true
+    authorization_scope: "Exclusivamente a correção da 002-A3; não autoriza 002-A4 nem 002-B."
+    activation: "Executar em nova execução de implementation; o modo documentation atual não altera código ou migrations."
     states:
       "002-A1": "CONCLUIDA"
       "002-A2": "CONCLUIDA"
-      "002-A3": "CONCLUIDA"
+      "002-A3": "EM_CORRECAO"
       "002-A4": "BLOQUEADA"
     dependencies:
       "002-A2": ["002-A1"]
@@ -172,12 +176,13 @@ active_spec:
 |---|---|---|---|
 | 002-A1 | `CONCLUIDA` | — | encerrada com evidências |
 | 002-A2 | `CONCLUIDA` | 002-A1 | encerrada com evidências; sem avanço automático |
-| 002-A3 | `CONCLUIDA` | conclusão da 002-A2 | encerrada com evidências; sem avanço automático |
-| 002-A4 | `BLOQUEADA` | conclusões da 002-A2 e 002-A3 | não autorizada |
+| 002-A3 | `EM_CORRECAO` | conclusão da 002-A2 | única próxima execução autorizada; `dd6d632` não constitui evidência suficiente de conclusão |
+| 002-A4 | `BLOQUEADA` | conclusão comprovada da 002-A3 | não autorizada |
 
 Análise de incrementos bloqueados pode ocorrer em modo somente leitura, mas
-nenhum agente escritor pode implementá-los. A conclusão da 002-A2 não concede
-autorização para execução simultânea ou antecipada de 002-A3/002-A4.
+nenhum agente escritor pode implementá-los. A autorização vigente permite
+somente corrigir a 002-A3; não concede execução simultânea ou antecipada da
+002-A4, da 002-B ou da SPEC 003.
 
 Para mudar a spec ativa, atualizar este bloco antes de iniciar a execução.
 
@@ -587,220 +592,27 @@ A estratégia de persistência foi definida pela ADR 0004 após spike com Kysely
 - [x] Registrar migrations conceituais e testes obrigatórios sem criar migrations físicas.
 - [x] Registrar decisões críticas e manter a SPEC como `EM_ESPECIFICACAO`.
 - [x] Aceitar a ADR 0005 — autenticação, sessões e tokens.
-- [x] Aceitar a ADR 0006 — isolamento multiempresa e RBAC, mantendo a implementação da RLS condicionada a spike.
+- [x] Aceitar a ADR 0006 — isolamento multiempresa e RBAC, mantendo a implementação definitiva da RLS condicionada às fitness functions no schema governado.
 - [x] Aprovar `Membership` muitos-para-muitos, empresa ativa no servidor, separação de `superadmin`, negação por padrão e ausência de bypass implícito.
 - [x] Concluir o spike técnico descartável com Kysely no PostgreSQL 14 e SQLite auxiliar.
 - [x] Revisar as ressalvas do spike e aceitar a ADR 0004 com checksum SHA-256 e domínio independente.
-- [x] Concluir o spike PostgreSQL de RLS com role real, transação, pool e concorrência.
-- [x] Revisar humanamente o relatório e registrar na ADR 0006 a forma de implementação da RLS.
-- [x] Encerrar o gate técnico de RLS, preservando performance, PgBouncer e failover como riscos futuros separados.
+- [x] Concluir o spike experimental PostgreSQL de RLS com role real, transação, pool e concorrência.
+- [x] Revisar humanamente o relatório e registrar na ADR 0006 a direção arquitetural de RLS.
+- [x] Encerrar o gate experimental de seleção da mecânica RLS, preservando todos os gates da implementação definitiva.
 - [x] Criar o índice e as sub-specs executáveis 002-A a 002-G.
 - [x] Resolver normalização de e-mail, formato canônico de checksum, política de tipos e detecção de drift da 002-A.
-- [x] Encerrar `PEND-002-008` e `PEND-002-009` e promover somente a 002-A para `PRONTA_PARA_IMPLEMENTAR`.
-Para criar uma branch:
-
-```bash
-git switch -c docs/spec-000-product-vision
-```
-
-ou:
-
-```bash
-git switch -c feat/spec-001-foundation
-```
-
-Adicionar alterações:
-
-```bash
-git add .
-git status
-```
-
-Criar commit apenas quando autorizado:
-
-```bash
-git commit -m "docs(sdd): define product vision"
-```
-
-ou:
-
-```bash
-git commit -m "feat(foundation): create initial monorepo structure"
-```
-
----
-
-## 12. Critérios de bloqueio
-
-Bloquear a execução quando:
-
-- a spec não existe;
-- a spec possui contradição crítica;
-- a dependência não está concluída;
-- há risco de perda de dados;
-- a tarefa exige credencial não fornecida;
-- há conflito Git não resolvido;
-- a implementação exigiria alterar produção;
-- não existe estratégia segura de migration;
-- não é possível garantir isolamento multiempresa;
-- a mudança contradiz ADR aceita.
-
-Registrar o bloqueio em:
-
-```text
-docs/qa/pendencias.md
-```
-
-Formato:
-
-```markdown
-## BLOQUEIO-YYYYMMDD-NNN
-
-- Spec:
-- Descrição:
-- Impacto:
-- Evidência:
-- Opções:
-- Recomendação:
-- Decisão necessária:
-```
-
----
-
-## 13. Critérios para concluir cada spec
-
-Uma spec só pode ser marcada como `CONCLUIDA` quando:
-
-- todos os critérios de aceite foram atendidos;
-- todos os testes obrigatórios passaram;
-- build passou;
-- typecheck passou;
-- lint passou;
-- migrations foram validadas;
-- segurança foi revisada;
-- multiempresa foi testada;
-- documentação foi atualizada;
-- não há bloqueio crítico;
-- evidências foram registradas.
-
-Quando um item não se aplicar, registrar `N/A` com justificativa.
-
----
-
-## 14. Plano detalhado da fase inicial
-
-### Passo 1 — Preparação do repositório
-
-- [ ] Criar o novo repositório.
-- [ ] Executar `git init`.
-- [ ] Criar estrutura de pastas.
-- [ ] Adicionar `AGENTS.md`.
-- [ ] Adicionar `EXECUTAR.md`.
-- [ ] Adicionar `PROMPT-CHAVE.md`.
-- [ ] Adicionar `.gitignore`.
-- [ ] Adicionar `.env.example`.
-- [ ] Fazer primeiro commit.
-
-### Passo 2 — Instalar as skills
-
-- [ ] Extrair os arquivos de arquitetura.
-- [ ] Extrair os arquivos de Clean Code.
-- [ ] Extrair os arquivos de DDD.
-- [ ] Extrair os arquivos de segurança.
-- [ ] Converter ou manter instruções em Markdown legível.
-- [ ] Organizar em `docs/skills`.
-- [ ] Validar que não existem arquivos executáveis ou secrets.
-- [ ] Fazer commit de documentação.
-
-### Passo 3 — Inventariar o projeto antigo
-
-- [x] Mapear rotas.
-- [x] Mapear telas.
-- [x] Mapear menus.
-- [x] Mapear entidades.
-- [x] Mapear tabelas e migrations.
-- [x] Mapear autenticação e autorização.
-- [x] Mapear integrações.
-- [x] Mapear regras de precificação.
-- [x] Mapear estoque.
-- [x] Mapear self-service.
-- [x] Mapear WhatsApp.
-- [x] Registrar hipóteses funcionais.
-
-### Passo 4 — Concluir SPEC 000
-
-- [x] Visão do produto.
-- [x] Perfis de usuário.
-- [x] Módulos.
-- [x] Escopo da reconstrução.
-- [x] Fora de escopo.
-- [x] Restrições.
-- [x] Objetivos de qualidade.
-- [x] Critérios de sucesso.
-
-Os itens documentais acima foram preenchidos e a SPEC 000 foi concluída pelo responsável do produto antes da autorização da SPEC 001.
-
-### Passo 5 — Preparar SPEC 001
-
-- [x] Definir gerenciador de pacotes.
-- [x] Definir organização do monorepo.
-- [x] Definir framework da API.
-- [x] Definir estratégia de banco.
-- [x] Definir ORM/query builder mediante ADR.
-- [x] Definir scripts.
-- [x] Definir Docker Compose.
-- [ ] Definir CI inicial.
-- [x] Definir health checks.
-- [x] Definir logging.
-- [x] Definir testes básicos.
-
-A estratégia de persistência foi definida pela ADR 0004 após spike com Kysely. A CI inicial permanece deliberadamente pendente e exige execução futura própria.
-
-### Passo 6 — Implementar SPEC 001
-
-- [x] Criar `apps/web`.
-- [x] Criar `apps/api`.
-- [x] Criar packages.
-- [x] Criar scripts raiz.
-- [x] Criar health check.
-- [x] Criar página inicial.
-- [x] Criar ambiente Docker.
-- [x] Criar conexão local segura.
-- [x] Criar testes mínimos.
-- [x] Validar build completo.
-- [x] Validar PostgreSQL 14.
-
-### Passo 7 — Especificar SPEC 002
-
-- [x] Inventariar identidade, autenticação, autorização e tenancy do legado sem copiar implementação.
-- [x] Refinar contexto, atores, domínio, invariantes, requisitos, contratos e segurança.
-- [x] Dividir a entrega nos incrementos 002-A a 002-G.
-- [x] Propor ADR de persistência e comparar Drizzle, Prisma, Kysely e SQL explícito.
-- [x] Propor ADR de autenticação, sessões e tokens.
-- [x] Propor ADR de isolamento multiempresa e RBAC.
-- [x] Registrar migrations conceituais e testes obrigatórios sem criar migrations físicas.
-- [x] Registrar decisões críticas e manter a SPEC como `EM_ESPECIFICACAO`.
-- [x] Aceitar a ADR 0005 — autenticação, sessões e tokens.
-- [x] Aceitar a ADR 0006 — isolamento multiempresa e RBAC, mantendo a implementação da RLS condicionada a spike.
-- [x] Aprovar `Membership` muitos-para-muitos, empresa ativa no servidor, separação de `superadmin`, negação por padrão e ausência de bypass implícito.
-- [x] Concluir o spike técnico descartável com Kysely no PostgreSQL 14 e SQLite auxiliar.
-- [x] Revisar as ressalvas do spike e aceitar a ADR 0004 com checksum SHA-256 e domínio independente.
-- [x] Concluir o spike PostgreSQL de RLS com role real, transação, pool e concorrência.
-- [x] Revisar humanamente o relatório e registrar na ADR 0006 a forma de implementação da RLS.
-- [x] Encerrar o gate técnico de RLS, preservando performance, PgBouncer e failover como riscos futuros separados.
-- [x] Criar o índice e as sub-specs executáveis 002-A a 002-G.
-- [x] Resolver normalização de e-mail, formato canônico de checksum, política de tipos e detecção de drift da 002-A.
-- [x] Encerrar `PEND-002-008` e `PEND-002-009` e promover somente a 002-A para `PRONTA_PARA_IMPLEMENTAR`.
-- [x] Preparar 002-A como spec ativa e o modo `implementation` para a próxima execução, sem implementar nesta revisão documental.
+- [x] Encerrar `PEND-002-008` e `PEND-002-009` e promover historicamente a 002-A para `PRONTA_PARA_IMPLEMENTAR` antes do início dos incrementos.
+- [x] Preparar historicamente 002-A como spec ativa e o modo `implementation` para a execução de 002-A1.
 - [x] Implementar e validar somente 002-A1 — infraestrutura Kysely, tipos, migrator e checksum `v1`.
 - [x] Autorizar 002-A2 como próximo incremento após configurar a esteira multiagente.
 - [x] Implementar 002-A2 em uma nova execução, sem avanço automático.
 - [x] Concluir 002-A2 antes de avaliar a liberação de 002-A3.
-- [x] Obter autorização humana explícita antes de liberar ou iniciar 002-A3.
-- [x] Implementar e validar 002-A3: contextos, transaction runners, isolamento RLS e separação de pools de banco de dados.
+- [x] Obter a autorização humana que iniciou a tentativa registrada de 002-A3.
+- [ ] Concluir 002-A3: a alegação vinculada a `dd6d632` foi superada pela auditoria e o incremento está `EM_CORRECAO`.
+- [x] Registrar documentalmente que a migration `0007` atual é inválida até substituição e que os spikes RLS são apenas evidência experimental.
 - [ ] Obter autorização explícita para 002-A4 ou avanço para a SPEC 002-B.
 - [ ] Resolver as decisões críticas da SPEC 002.
-- [ ] Executar a 002-A em uma execução de implementação explicitamente autorizada.
+- [ ] Executar exclusivamente a correção autorizada da 002-A3, sem antecipar 002-A4 ou 002-B.
 
 ---
 
@@ -808,20 +620,42 @@ A estratégia de persistência foi definida pela ADR 0004 após spike com Kysely
 
 ```yaml
 last_execution:
-  date: "2026-07-20"
+  date: "2026-08-14"
   spec: "002-A"
-  increment: "002-A3"
-  mode: "implementation"
-  status: "CONCLUIDO"
-  summary: "002-A3 implementada pelo fluxo multiagente (Phase 3 concluída). Criados TenantContext, PlatformContext, TransactionRunners. Adicionada factory de pool separada. Migration 0007 injeta roles, grants e RLS policies. Testes de integração confirmam set_config RLS seguro, rollback e separação isolada de pool."
-  tests:
-    - "pnpm check: lint, boundaries, contrato estático do Compose, typecheck, 51 testes unitários, 17 testes de integração, 9 testes PostgreSQL e build aprovados."
-    - "PostgreSQL local validado explicitamente com transações e RLS."
+  increment: "002-A3_DOCUMENTATION_RECONCILIATION"
+  mode: "documentation"
+  status: "RECONCILIADA"
+  summary: "A auditoria invalidou a conclusão anterior da 002-A3 sem apagar o registro histórico."
+  states:
+    "002-A": "EM_IMPLEMENTACAO"
+    "002-A1": "CONCLUIDA"
+    "002-A2": "CONCLUIDA"
+    "002-A3": "EM_CORRECAO"
+    "002-A4": "BLOQUEADA"
+    "002-B": "BLOQUEADA"
+    "003": "BLOQUEADA"
+  audit:
+    commit: "dd6d632"
+    conclusion: "EVIDENCIA_INSUFICIENTE"
+    migration_0007: "INVALIDA_ATE_SUBSTITUICAO"
+    definitive_rls: "NAO_COMPROVADO"
+    rls_spikes: "EVIDENCIA_EXPERIMENTAL"
+  next_execution:
+    authorized: true
+    scope: "Exclusivamente a correção da 002-A3."
+    excludes: ["002-A4", "002-B", "SPEC 003"]
+    activation: "Nova execução em modo implementation; nenhuma migration é alterada nesta reconciliação documental."
   blockers:
-    - "002-A4 permanece bloqueada até aprovação."
-    - "Avanço para a SPEC 002-B depende de decisão explícita."
-  future_risks:
-    - "PEND-002-010: performance RLS, PgBouncer e failover exigem validação futura separada e não bloqueiam a implementação inicial."
+    - "A 002-A3 não pode ser concluída até substituir a migration 0007 inválida e comprovar as fitness functions aplicáveis."
+    - "002-A4, 002-B e SPEC 003 permanecem bloqueadas."
+
+superseded_historical_execution:
+  date: "2026-07-20"
+  commit: "dd6d632"
+  previous_claim: "002-A3 CONCLUIDA; RLS, roles, grants e pools validados."
+  status: "SUPERADA_PELA_AUDITORIA_2026-08-14"
+  preservation: "Mantida somente para rastreabilidade; não constitui evidência de conclusão."
+```
 
 ---
 

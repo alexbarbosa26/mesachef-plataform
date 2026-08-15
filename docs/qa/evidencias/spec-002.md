@@ -1,17 +1,33 @@
 # Evidências — SPEC 002 (refinamento documental)
 
+## Nota de reconciliação posterior — 2026-08-14
+
+Este documento preserva a evidência histórica do refinamento e dos spikes de
+2026-07-18. As afirmações que chamavam o RLS de “validado” referem-se somente ao
+spike descartável e **não comprovam implementação definitiva**. As menções à
+002-A como `PRONTA_PARA_IMPLEMENTAR` descrevem o estado daquela revisão e foram
+superadas pela execução incremental e pela auditoria posterior.
+
+O estado canônico atual está em `EXECUTAR.md`,
+`docs/sdd/002/002-a-persistencia-migrations.md` e
+`docs/qa/evidencias/spec-002-a.md`: 002-A1 `CONCLUIDA`, 002-A2 `CONCLUIDA`,
+002-A3 `EM_CORRECAO`, 002-A4 `BLOQUEADA`, 002-B `BLOQUEADA` e SPEC 003
+`BLOQUEADA`. O commit `dd6d632` é evidência insuficiente e a migration `0007`
+atual é inválida até substituição. Nenhuma evidência histórica abaixo autoriza
+avanço.
+
 ## 1. Identificação
 
 - **Data:** 2026-07-18
 - **Atualização decisória:** 2026-07-18 — aceite das ADRs 0005/0006 e registro dos gates técnicos remanescentes
 - **Aceite de persistência:** 2026-07-18 — ADR 0004 aceita após revisão do spike Kysely
-- **Aceite PostgreSQL RLS:** 2026-07-18 — mecanismo validado pelo spike e aceito humanamente na ADR 0006
+- **Aceite PostgreSQL RLS:** 2026-07-18 — desenho observado no spike experimental e aceito humanamente na ADR 0006; não é implementação definitiva
 - **Decomposição executável:** 2026-07-18 — sub-specs 002-A a 002-G criadas
 - **Fechamento dos gates da 002-A:** 2026-07-18 — e-mail, checksum, tipos e drift aprovados
 - **Branch observada:** `docs/spec-002a-readiness`
 - **Modo:** `documentation`
 - **Spec autorizada:** 002-A
-- **Estado resultante da 002-A:** `PRONTA_PARA_IMPLEMENTAR`
+- **Estado histórico resultante da 002-A naquela revisão:** `PRONTA_PARA_IMPLEMENTAR`
 - **Estado resultante da SPEC 002:** `EM_ESPECIFICACAO`
 - **Commit:** não criado; não autorizado
 - **Produção:** não acessada
@@ -109,7 +125,7 @@ Esses itens foram tratados como evidência de comportamento ou risco. Nenhum có
 |---|---|---|
 | 0004 — persistência/query builder | `ACCEPTED` | Kysely na infraestrutura, PostgreSQL 14 oficial e migrations imutáveis com checksum SHA-256 |
 | 0005 — autenticação/sessões/tokens | `ACCEPTED` | sessão opaca revogável no servidor e nenhum refresh token para a web inicial |
-| 0006 — isolamento/RBAC | `ACCEPTED` | identidade global, memberships multiempresa, planos separados e RLS transacional validada/aceita no PostgreSQL 14 |
+| 0006 — isolamento/RBAC | `ACCEPTED` | identidade global, memberships multiempresa, planos separados e desenho RLS observado/aceito em spike experimental PostgreSQL 14 |
 
 As ADRs 0004, 0005 e 0006 estão em `ACCEPTED` por decisão humana explícita do responsável. A ADR 0004 foi aceita após conclusão e revisão do spike com Kysely.
 
@@ -128,7 +144,7 @@ contexto, objetivo, dependências, entradas, escopo, fora de escopo, modelo,
 invariantes, requisitos, persistência, segurança, contratos, migrations quando
 aplicável, testes, aceite, gate, rollback e pendências.
 
-- 002-A: `PRONTA_PARA_IMPLEMENTAR`;
+- 002-A naquela revisão: `PRONTA_PARA_IMPLEMENTAR`;
 - 002-B a 002-G: `BLOQUEADA`;
 - nenhum incremento foi implementado nesta revisão.
 
@@ -164,9 +180,10 @@ incrementos posteriores:
 - provedor de recuperação;
 - retenção/privacidade da auditoria.
 
-Performance RLS, PgBouncer e failover permanecem risco futuro separado; não
-reabrem o gate técnico de isolamento encerrado nem bloqueiam a implementação
-inicial da 002-A.
+Performance RLS, PgBouncer e failover foram registrados como risco futuro
+separado. Naquela revisão, não reabriam o gate experimental de escolha da
+mecânica; isso nunca substituiu o gate da implementação definitiva e não afasta
+o bloqueio posterior da 002-A3.
 
 As pendências detalhadas estão em `docs/qa/pendencias.md`, seção 8.
 
@@ -340,7 +357,7 @@ Resultados verificados:
 - os blocos Markdown permanecem balanceados;
 - a busca estática não identificou credencial ou secret no diff.
 
-## 17. Spike PostgreSQL RLS — 2026-07-18
+## 17. Spike experimental PostgreSQL RLS — 2026-07-18
 
 ### Identificação e escopo
 
@@ -383,7 +400,7 @@ Resultados verificados:
 
 ### Resultado arquitetural
 
-A mecânica candidata da ADR 0006 foi tecnicamente validada no PostgreSQL 14:
+A mecânica candidata da ADR 0006 foi observada no experimento PostgreSQL 14:
 
 - role runtime não-owner e `NOBYPASSRLS`;
 - `ENABLE` + `FORCE ROW LEVEL SECURITY`;
@@ -393,9 +410,10 @@ A mecânica candidata da ADR 0006 foi tecnicamente validada no PostgreSQL 14:
 - `TenantContext` e `PlatformContext` separados também por grants/pools;
 - jobs globais iterando tenants explicitamente.
 
-O resultado sustenta encerrar o gate técnico de isolamento após revisão humana.
-Ele não altera sozinho a ADR 0006, não libera a SPEC 002-A, não resolve os
-demais gates da SPEC 002 e não autoriza implementação definitiva.
+O resultado sustentou encerrar o gate experimental de escolha da mecânica após
+revisão humana. Ele não prova conformidade no schema definitivo, não libera a
+SPEC 002-A, não resolve os demais gates da SPEC 002 e não autoriza implementação
+definitiva.
 
 ## 18. Aceite humano da mecânica RLS e decomposição executável — 2026-07-18
 
@@ -418,12 +436,12 @@ demais gates da SPEC 002 e não autoriza implementação definitiva.
 | 13 | contexto desaparece em commit/rollback | conexão volta limpa ao pool |
 | 14 | credencial tenant é secret crítico | quem a possui consegue definir UUID de contexto |
 | 15 | RLS não valida membership/papel/permissão | casos de uso continuam obrigatórios |
-| 16 | spike comprovou pool e concorrência sem vazamento | evidência aceita no escopo executado |
+| 16 | spike observou pool e concorrência sem vazamento | evidência experimental aceita somente no escopo descartável executado |
 | 17 | performance/PgBouncer/failover são riscos futuros | pendência separada, sem falso aceite |
 
 ### Pendências e estados resultantes
 
-- `PEND-002-006`: encerrada quanto ao gate técnico de RLS;
+- `PEND-002-006`: encerrada naquela data somente quanto ao gate experimental de escolha da mecânica RLS;
 - `PEND-002-010`: criada para performance, PgBouncer e failover futuros;
 - `PEND-002-008`: permanece aberta e bloqueia prontidão da primeira migration
   de usuário;
@@ -483,7 +501,7 @@ de spec.
 com os limites daquela execução. O resultado ainda não tornava a 002-A pronta
 enquanto `PEND-002-008` e `PEND-002-009` permaneciam abertas.
 
-## 20. Fechamento humano dos gates da 002-A — 2026-07-18
+## 20. Fechamento humano dos gates documentais da 002-A — registro histórico de 2026-07-18
 
 Esta seção é posterior e substitui, somente quanto ao estado atual, as menções
 históricas das seções 8, 11, 18 e 19 que registravam `PEND-002-008` e
@@ -547,7 +565,7 @@ históricas das seções 8, 11, 18 e 19 que registravam `PEND-002-008` e
 9. A correção ocorre por nova migration.
 10. SQLite não é prova de paridade completa do schema.
 
-### 20.5 Avaliação de prontidão
+### 20.5 Avaliação histórica de prontidão
 
 - `PEND-002-008`: `ENCERRADA`;
 - `PEND-002-009`: `ENCERRADA`;
@@ -555,7 +573,7 @@ históricas das seções 8, 11, 18 e 19 que registravam `PEND-002-008` e
   sem bloquear a implementação inicial;
 - não foi identificada outra decisão crítica de persistência ou isolamento que
   bloqueie a entrada da 002-A;
-- 002-A: `PRONTA_PARA_IMPLEMENTAR`;
+- 002-A naquela revisão: `PRONTA_PARA_IMPLEMENTAR`;
 - SPEC 002: `EM_ESPECIFICACAO`;
 - 002-B a 002-G: `BLOQUEADA`;
 - SPEC 003: `BLOQUEADA`;
@@ -570,7 +588,7 @@ inicial: o primeiro pertence a incremento posterior e o segundo é detalhe
 substituível de infraestrutura, subordinado às migrations, aos limites
 arquiteturais e ao `db:verify`.
 
-## 21. Validação documental do fechamento da 002-A
+## 21. Validação documental histórica do fechamento da 002-A
 
 - branch confirmada: `docs/spec-002a-readiness`;
 - `git diff --check`: aprovado, sem erro de whitespace; somente avisos esperados
@@ -592,6 +610,21 @@ arquiteturais e ao `db:verify`.
   execução foi exclusivamente documental e não alterou código/configuração;
 - Git e produção: nenhum commit, push, deploy ou acesso a banco/produção.
 
-**Resultado atual:** não existe decisão crítica de persistência ou isolamento
-remanescente para o escopo inicial da 002-A. A prontidão documental está
-aprovada, sem antecipar implementação ou liberar qualquer incremento seguinte.
+**Resultado daquela revisão:** não havia decisão crítica documental de
+persistência ou isolamento remanescente para iniciar a 002-A. Essa conclusão não
+equivale à conclusão dos incrementos e foi superada, quanto ao estado atual,
+pela auditoria de 2026-08-14.
+
+## 22. Estado reconciliado após a auditoria da 002-A3 — 2026-08-14
+
+- 002-A: `EM_IMPLEMENTACAO`;
+- 002-A1: `CONCLUIDA`;
+- 002-A2: `CONCLUIDA`;
+- 002-A3: `EM_CORRECAO`;
+- 002-A4: `BLOQUEADA`;
+- 002-B: `BLOQUEADA`;
+- SPEC 003: `BLOQUEADA`;
+- commit `dd6d632`: evidência insuficiente para concluir 002-A3;
+- migration `0007` atual: inválida até substituição;
+- spikes RLS: evidência experimental válida, não implementação definitiva;
+- próxima execução autorizada: exclusivamente a correção da 002-A3.

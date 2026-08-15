@@ -2,14 +2,19 @@
 
 ## 1. Identificação
 
-- **Data:** 2026-07-18
+- **Data das evidências aprovadas de 002-A1/002-A2:** 2026-07-18
+- **Última reconciliação documental:** 2026-08-14
 - **SPEC:** 002-A — Persistência e migrations de identidade e tenancy
-- **Incrementos:** 002-A1 — infraestrutura Kysely, tipos, migrator e checksum; 002-A2 — schemas, tabelas, constraints, índices e migrations iniciais
-- **Modo:** `implementation`
-- **Estado dos incrementos:** `002-A1 CONCLUIDO`; `002-A2 CONCLUIDO`
+- **Incrementos com evidência aceita:** 002-A1 — infraestrutura Kysely, tipos,
+  migrator e checksum; 002-A2 — schemas, tabelas, constraints, índices e
+  migrations iniciais
+- **Modo desta reconciliação:** `documentation`
+- **Estado atual dos incrementos:** `002-A1 CONCLUIDA`; `002-A2 CONCLUIDA`;
+  `002-A3 EM_CORRECAO`; `002-A4 BLOQUEADA`
 - **Estado da SPEC 002-A:** `EM_IMPLEMENTACAO`
-- **Branch observada:** `feat/spec-002a-persistence`
-- **Commit:** não autorizado e não realizado
+- **Branch observada na reconciliação:** `fix/spec-002a3-rls-correction`
+- **Commit auditado:** `dd6d632` — evidência insuficiente para concluir 002-A3
+- **Commit nesta reconciliação:** não autorizado e não realizado
 - **Produção:** não acessada nem alterada
 
 ## 2. Escopo entregue — 002-A1
@@ -202,7 +207,7 @@ de migration limpam os objetos experimentados; nenhum schema/tabela da 002-A2
 permaneceu como resíduo da suíte. SQLite continua sendo evidência auxiliar e
 não substitui a validação PostgreSQL.
 
-## 10. Itens deliberadamente não implementados
+## 10. Itens deliberadamente não implementados no corte da 002-A2
 
 - componente de validação e normalização de e-mail em runtime;
 - `db:verify` e detecção completa de drift de catálogo;
@@ -210,38 +215,113 @@ não substitui a validação PostgreSQL.
 - imutabilidade de identidade da membership na camada de aplicação;
 - roles PostgreSQL, grants, ownership e policies RLS definitivas;
 - sessões, RBAC, login, hashing de senha, endpoints e frontend;
-- qualquer parte da 002-A3, 002-A4, 002-B ou posterior.
+- qualquer parte da 002-A3, 002-A4, 002-B ou posterior naquele corte. Os
+  artefatos posteriores de `dd6d632` são tratados separadamente e não foram
+  aceitos como conclusão da 002-A3.
 
-## 11. Evidências — 002-A3
+## 11. Auditoria da alegação de conclusão da 002-A3 — 2026-08-14
 
-### 11.1 Contextos e Transaction Runners
-- Implementados `TenantContext` e `PlatformContext` no pacote de domínio para validar e trafegar a identificação do autor, companhia e tenant atual.
-- Implementados `TenantTransactionRunner` e `PlatformTransactionRunner`.
-- O `TenantTransactionRunner` intercepta a conexão da Kysely para injetar o contexto de tenant no PostgreSQL usando `set_config('app.current_company_id', companyId, true)` (is_local = true), assegurando que o escopo de execução seja atrelado ao tenant do contexto em cada transação.
+### 11.1 Veredito
 
-### 11.2 Isolamento RLS e Controle de Acesso no Banco de Dados
-- Criada a migration `0007_setup_roles_and_rls.mjs`.
-- Cria as roles de banco `mesachef_tenant` (acesso transacional às tabelas de tenant) e `mesachef_platform` (acesso apenas de leitura em todo o banco para escopo global). Nenhuma dessas roles possui `SUPERUSER` ou `BYPASSRLS`.
-- Aplica grants rigorosos (somente SELECT, INSERT, UPDATE, DELETE para tenant_role, e apenas SELECT para platform_role).
-- Habilita `ENABLE ROW LEVEL SECURITY` e `FORCE ROW LEVEL SECURITY` nas tabelas afetadas (ex: `tenancy.memberships`).
-- Cria policy `tenant_isolation_policy` para restringir o acesso onde `company_id = nullif(current_setting('app.current_company_id', true), '')::uuid`.
-- Os testes de integração garantem que a transação injeta e limpa adequadamente os valores (fail-closed/rollback seguro) impedindo vazamentos para outras sessões no mesmo pool.
+A implementação registrada no commit `dd6d632` **não constitui evidência
+suficiente de conclusão da 002-A3**. A alegação anterior de conclusão está
+formalmente superada por esta auditoria. O estado canônico da 002-A3 é
+`EM_CORRECAO`.
 
-### 11.3 Separação de Pools
-- `DatabaseFactory` expõe provedores de transação (`platformTransactionRunner` e `tenantTransactionRunner`) encapsulando e isolando as credenciais de banco. Em um cenário real, estas pools logariam com usuários distintos (`mesachef_tenant` e `mesachef_platform`), mantendo a segregação na infraestrutura.
+### 11.2 Evidências que invalidam a conclusão anterior
 
-### 11.4 Validações finais 002-A3
+1. A migration candidata foi criada em
+   `packages/database/src/migrations/0007_setup_roles_and_rls.mjs`, enquanto o
+   CLI, o pacote publicado e os testes de integridade consomem
+   `packages/database/migrations`. Assim, o runner governado continua expondo
+   somente `0001` a `0006`.
+2. A migration `0007` atual contém senhas literais para roles `LOGIN` em
+   artefato versionado, contrariando a spec, a ADR 0004 e a política de secrets.
+3. Nenhum teste aplica a `0007` pelo migrator governado e inspeciona roles,
+   atributos, ownership, grants, `ENABLE`/`FORCE RLS` e policies no catálogo.
+4. Os testes PostgreSQL adicionados exercitam a injeção de `set_config` e a
+   limpeza após commit/rollback com a conexão disponível, mas não usam a role
+   tenant definitiva nem demonstram negação por contexto ausente/inválido,
+   isolamento A/B, concorrência, `USING`/`WITH CHECK` ou prevenção de IDOR.
+5. As factories tenant/plataforma delegam à mesma factory genérica e aceitam o
+   mesmo tipo de configuração; não há evidência de credenciais distintas nem de
+   grants efetivamente separados.
+6. Não há teste correspondente para filtros independentes de repository ou para
+   impedir que o plano de plataforma acesse dados tenant-owned.
 
-| Comando/evidência | Resultado após a 002-A3 |
-|---|---|
-| `pnpm check` | aprovado |
-| lint | aprovado, zero warnings |
-| typecheck estrito do monorepo | aprovado |
-| testes de integração com PostgreSQL | aprovado — RLS e Injeção de transação validados |
-| build do monorepo | aprovado |
+### 11.3 Efeito documental
 
-## 12. Estado e próximo gate
+- 002-A1 = `CONCLUIDA`;
+- 002-A2 = `CONCLUIDA`;
+- 002-A3 = `EM_CORRECAO`;
+- 002-A4 = `BLOQUEADA`;
+- 002-B = `BLOQUEADA`;
+- SPEC 003 = `BLOQUEADA`;
+- a migration `0007` atual é `INVALIDA_ATE_SUBSTITUICAO`;
+- nenhuma afirmação de RLS definitivo validado permanece comprovada;
+- os spikes anteriores de RLS permanecem válidos somente como evidência
+  experimental, não como implementação definitiva;
+- a próxima execução autorizada é exclusivamente a correção da 002-A3.
 
-002-A1, 002-A2 e 002-A3 estão concluídos nos respectivos escopos autorizados. A SPEC 002-A permanece `EM_IMPLEMENTACAO` ou próxima de ser declarada `CONCLUIDA`, a SPEC 002 permanece `EM_ESPECIFICACAO`, 002-B a 002-G e a SPEC 003 permanecem `BLOQUEADAS`. 
+## 12. Registro histórico da alegação de 002-A3 — superado pela auditoria
 
-O próximo incremento planejado é 002-A4 (opcional, refinamentos de persistência) ou o avanço para a SPEC 002-B (Domain e Repositories). O usuário deve revisar e confirmar o avanço para o próximo estágio.
+> As afirmações das subseções 12.1 a 12.4 foram acrescentadas após o commit
+> `dd6d632`. Elas são mantidas para rastreabilidade, mas foram superadas pela
+> auditoria de 2026-08-14. Não podem ser citadas como evidência atual de
+> conclusão da 002-A3 nem de RLS definitivo.
+
+### 12.1 Contextos e Transaction Runners — alegação histórica
+
+- Foi registrado que `TenantContext` e `PlatformContext` haviam sido
+  implementados no pacote de domínio para validar e trafegar a identificação do
+  autor, companhia e tenant atual.
+- Foi registrada a implementação de `TenantTransactionRunner` e
+  `PlatformTransactionRunner`.
+- Foi registrado que o `TenantTransactionRunner` injetava o contexto no
+  PostgreSQL usando
+  `set_config('app.current_company_id', companyId, true)`. A auditoria confirma
+  a existência desse comportamento isolado, mas não sua integração suficiente
+  com os demais controles definitivos.
+
+### 12.2 Isolamento RLS e controle de acesso — alegação histórica
+
+- Foi registrada a criação de `0007_setup_roles_and_rls.mjs`.
+- Foi alegada a criação das roles `mesachef_tenant` e `mesachef_platform`, com
+  ausência de `SUPERUSER`/`BYPASSRLS` e grants distintos.
+- Foi alegada a aplicação de `ENABLE ROW LEVEL SECURITY`,
+  `FORCE ROW LEVEL SECURITY` e da policy `tenant_isolation_policy` sobre
+  `tenancy.memberships`.
+- Foi alegado que testes impediam vazamento entre sessões do pool.
+
+Todas essas alegações foram superadas como evidência de conclusão: a migration
+não integra o fluxo governado e os testes correspondentes de catálogo, roles,
+grants, policies e isolamento não existem.
+
+### 12.3 Separação de pools — alegação histórica
+
+- Foi registrado que `DatabaseFactory` encapsulava pools e credenciais distintas
+  para tenant e plataforma. A própria redação histórica qualificava isso como
+  um comportamento de “cenário real”; a auditoria não encontrou comprovação de
+  credenciais ou grants efetivamente separados.
+
+### 12.4 Validações finais atribuídas à 002-A3 — registro histórico superado
+
+| Comando/evidência registrada | Resultado histórico | Estado após auditoria |
+|---|---|---|
+| `pnpm check` | registrado como aprovado | não comprova os critérios específicos da 002-A3 |
+| lint | registrado como aprovado, zero warnings | preservado como registro geral, insuficiente para concluir A3 |
+| typecheck estrito do monorepo | registrado como aprovado | preservado como registro geral, insuficiente para concluir A3 |
+| testes de integração com PostgreSQL | registrados como “RLS e injeção de transação validados” | afirmação de RLS invalidada; testes cobrem apenas o ciclo de contexto descrito na auditoria |
+| build do monorepo | registrado como aprovado | preservado como registro geral, insuficiente para concluir A3 |
+
+## 13. Estado canônico e próximo gate
+
+A SPEC 002-A permanece `EM_IMPLEMENTACAO`. 002-A1 está `CONCLUIDA`; 002-A2
+está `CONCLUIDA`; 002-A3 está `EM_CORRECAO`; 002-A4 está `BLOQUEADA`. A SPEC 002
+permanece `EM_ESPECIFICACAO`, enquanto 002-B — **Autenticação e sessões** —,
+002-C–G e a SPEC 003 mantêm, cada uma, o estado `BLOQUEADA`.
+
+Não há autorização para 002-A4 nem para 002-B. A próxima execução autorizada é
+exclusivamente a correção da 002-A3, com substituição da migration `0007`
+inválida e produção das evidências específicas faltantes. Qualquer conclusão ou
+avanço posterior exigirá novo gate e autorização humana explícita.

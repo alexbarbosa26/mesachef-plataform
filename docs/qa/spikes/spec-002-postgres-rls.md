@@ -1,5 +1,16 @@
 # Spike técnico — SPEC 002 — PostgreSQL Row-Level Security
 
+## Nota de interpretação posterior — auditoria de 2026-08-14
+
+O status `CONCLUIDO` deste documento se refere exclusivamente ao spike técnico
+descartável de 2026-07-18. Seus resultados permanecem válidos como evidência
+experimental da decisão arquitetural da ADR 0006, mas não comprovam a
+implementação definitiva da 002-A3. As menções históricas a mecanismo
+“validado” ou gate “atendido” devem ser lidas dentro desse limite experimental.
+O commit `dd6d632` não reproduziu evidência suficiente no schema governado; a
+002-A3 está `EM_CORRECAO` e a migration `0007` atual é inválida até
+substituição.
+
 ## 1. Identificação
 
 - **Data:** 2026-07-18

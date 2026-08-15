@@ -3,32 +3,34 @@
 ## Status
 
 - **Estado:** `EM_IMPLEMENTACAO`
-- **Atualização:** 2026-07-18
-- **Implementação executada até esta revisão:** 002-A1 — infraestrutura
+- **Atualização:** 2026-08-14
+- **Implementação concluída até esta revisão:** 002-A1 — infraestrutura
   Kysely, tipos, migrator e checksum; 002-A2 — schemas, tabelas, constraints,
   índices e migrations iniciais de identidade/tenancy
-- **Motivo:** 002-A1 e 002-A2 foram implementados e validados. Repositories,
-  `db:verify`, contextos, roles, grants e RLS definitivos permanecem fora do
-  escopo entregue e dependem de autorização própria.
+- **Estado de correção:** a auditoria de 2026-08-14 invalidou a conclusão
+  anteriormente atribuída à 002-A3. O commit `dd6d632` não fornece evidência
+  suficiente de conclusão e a migration `0007` atual é inválida até substituição.
+- **Próxima execução autorizada:** exclusivamente a correção da 002-A3; 002-A4
+  não está autorizada.
 
 ### Controle incremental
 
 | Incremento | Escopo | Estado | Evidência |
 |---|---|---|---|
-| 002-A1 | Kysely/drivers, tipos exatos, migrator separado, SHA-256 e canonicalização `v1` | `CONCLUIDO` | `docs/qa/evidencias/spec-002-a.md` |
-| 002-A2 | schemas, tabelas, constraints, índices e migrations iniciais de identidade/tenancy | `CONCLUIDO` | `docs/qa/evidencias/spec-002-a.md` |
-| 002-A3 | próximo incremento da persistência; escopo exato a confirmar em execução própria | `BLOQUEADO` | dependência técnica atendida, sem autorização humana |
-| 002-A4 | incremento dependente das conclusões de 002-A2 e 002-A3 | `BLOQUEADO` | não autorizado |
+| 002-A1 | Kysely/drivers, tipos exatos, migrator separado, SHA-256 e canonicalização `v1` | `CONCLUIDA` | `docs/qa/evidencias/spec-002-a.md` |
+| 002-A2 | schemas, tabelas, constraints, índices e migrations iniciais de identidade/tenancy | `CONCLUIDA` | `docs/qa/evidencias/spec-002-a.md` |
+| 002-A3 | contextos/runners, separação efetiva de credenciais/pools e roles/grants/RLS no fluxo governado, com testes PostgreSQL correspondentes | `EM_CORRECAO` | conclusão anterior superada pela auditoria; `dd6d632` é evidência insuficiente |
+| 002-A4 | incremento dependente da conclusão comprovada da 002-A3 | `BLOQUEADA` | não autorizado |
 
 ## Contexto
 
 A fundação técnica agora possui a infraestrutura governada de migrations e o
 schema inicial de identidade/tenancy, ainda sem consumers de runtime. A
 execução incremental começou pela fronteira definitiva entre domínio e
-infraestrutura. Os spikes provaram
-Kysely no PostgreSQL 14/SQLite auxiliar e uma mecânica segura de RLS no
-PostgreSQL 14 com transações e pool; os objetos experimentais não são schema a
-copiar.
+infraestrutura. Os spikes forneceram evidência experimental de Kysely no
+PostgreSQL 14/SQLite auxiliar e de uma mecânica candidata de RLS no PostgreSQL
+14 com transações e pool. Essa evidência orienta o desenho, mas não comprova a
+implementação definitiva; os objetos experimentais não são schema a copiar.
 
 002-A é infraestrutura e persistência. Ela prepara dados para incrementos
 posteriores, mas não autentica pessoas, não determina permissões de negócio e
@@ -46,7 +48,7 @@ isolamento em profundidade no PostgreSQL 14, sem acoplar o domínio ao banco.
 - ADR 0001, 0002 e 0003 aceitas;
 - ADR 0004 aceita: Kysely, representações por dialect e checksum SHA-256;
 - ADR 0006 aceita: `TenantContext`/`PlatformContext` e mecânica RLS;
-- spikes Kysely e PostgreSQL RLS concluídos;
+- spikes Kysely e PostgreSQL RLS concluídos como evidência experimental;
 - `PEND-002-008` encerrada com algoritmo de normalização de e-mail aprovado;
 - `PEND-002-009` encerrada com canonicalização `v1`, política de tipos e
   contrato de `db:verify` aprovados;
@@ -346,11 +348,23 @@ As migrations físicas implementadas e imutáveis até a 002-A2 são:
 6. `0006_create_tenancy_memberships.mjs` — vínculo tenant-owned, FKs,
    unicidades compostas e índices iniciais.
 
-Permanecem para incrementos próprios, sem autorização nesta execução:
+O arquivo atual
+`packages/database/src/migrations/0007_setup_roles_and_rls.mjs`, introduzido no
+commit `dd6d632`, **não integra a sequência governada acima e é considerado
+inválido até substituição**. Ele está fora de `packages/database/migrations`,
+diretório consumido pelo runner e pelos testes de integridade, contém
+credenciais literais em artefato versionado e não possui teste que aplique e
+inspecione suas roles, grants e policies com a role real de runtime. Sua
+existência no histórico não comprova aplicação, conformidade ou RLS definitivo.
 
-7. `db:verify`, tipos/inspectors de catálogo, repositories e contextos;
-8. ownership, roles, grants, RLS e policies definitivas antes de qualquer
-   tráfego tenant-owned.
+Permanecem pendentes, respeitando o gate de autorização:
+
+7. na correção autorizada da 002-A3, substituir a migration `0007` inválida e
+   comprovar o escopo atribuído a contextos/runners, separação de pools/roles,
+   grants e RLS no PostgreSQL 14;
+8. `db:verify`, tipos/inspectors de catálogo, repositories e demais itens que a
+   decomposição aprovada atribuir a incremento próprio, sem antecipar 002-A4;
+9. nenhum tráfego tenant-owned antes da conclusão dos controles definitivos.
 
 Cada migration declara se `down` é seguro. Mudança destrutiva ou transformação
 de dados usa expandir → backfill → validar → contrair e rollback operacional por
@@ -449,6 +463,11 @@ forward fix como padrão.
 Os itens marcados para 002-A1 devem ser reexecutados no gate final da 002-A;
 eles não antecipam o aceite dos itens ainda abertos.
 
+O commit `dd6d632` não altera os checkboxes ainda abertos: seus testes cobrem o
+ciclo de `set_config` no runner, mas não aplicam a migration `0007` pelo runner
+governado nem comprovam roles/grants/policies, isolamento A/B, filtros de
+repository ou separação efetiva das credenciais de runtime.
+
 ## Gate de saída
 
 002-A somente pode mudar para `CONCLUIDA` quando todos os critérios acima
@@ -473,10 +492,11 @@ crítico de persistência/isolamento e o diff não contiver funcionalidade de
 | PEND-002-008 | `ENCERRADA` | normalização de e-mail e unicidade definidas; fluxo funcional de alteração pertence a incremento posterior |
 | PEND-002-009 | `ENCERRADA` | canonicalização `v1`, tipos, migrations como fonte de verdade e `db:verify` definidos |
 | PEND-002-010 | `ABERTA_NAO_BLOQUEADORA` | performance, PgBouncer e failover são gate futuro de hardening/pré-produção |
+| BLOQUEIO-20260814-001 | `ABERTO` | conclusão da 002-A3 invalidada; correção exclusiva autorizada e migration `0007` inválida até substituição |
 
-Não resta decisão crítica de persistência ou isolamento para os incrementos já
-executados. A 002-A permanece `EM_IMPLEMENTACAO`: 002-A1 e 002-A2 estão
-concluídos; 002-A3 e 002-A4 continuam bloqueados até nova autorização humana.
-Antes de qualquer acesso runtime a `memberships`, a imutabilidade dos vínculos,
-repositories, grants e RLS precisam ser implementados e validados no incremento
-explicitamente autorizado correspondente.
+A 002-A permanece `EM_IMPLEMENTACAO`: 002-A1 está `CONCLUIDA`, 002-A2 está
+`CONCLUIDA`, a 002-A3 está `EM_CORRECAO` e a 002-A4 está `BLOQUEADA`. Antes de qualquer acesso
+runtime a `memberships`, a imutabilidade dos vínculos, repositories, grants e
+RLS precisam ser implementados e validados no incremento explicitamente
+autorizado correspondente. A única próxima execução autorizada é a correção da
+002-A3; ela não libera 002-A4 nem 002-B.

@@ -3,22 +3,24 @@
 ## Status da especificação
 
 - **Estado:** `EM_ESPECIFICACAO`
-- **Atualização:** 2026-07-18
-- **Modo desta revisão:** documentação e decomposição executável
-- **Pronta para implementação:** não como iniciativa agregadora; somente a 002-A está `PRONTA_PARA_IMPLEMENTAR`
+- **Atualização:** 2026-08-14
+- **Modo desta revisão:** documentação e reconciliação pós-auditoria
+- **Pronta para implementação:** não como iniciativa agregadora; a 002-A está `EM_IMPLEMENTACAO`, com somente a correção da 002-A3 autorizada
 - **Dependência concluída:** SPEC 001
 - **Próxima spec:** SPEC 003 permanece bloqueada
 
 As ADRs 0004, 0005 e 0006 estão aceitas. Os spikes de persistência com Kysely e
-de RLS no PostgreSQL 14 foram concluídos e revisados; a mecânica RLS foi aceita
-humanamente e o gate técnico correspondente foi encerrado. A iniciativa está
-decomposta nas sub-specs executáveis em `docs/sdd/002/`, mas esta SPEC
+de RLS no PostgreSQL 14 foram concluídos e revisados como experimentos: eles
+fundamentam as decisões arquiteturais, mas não comprovam a implementação
+definitiva de RLS no schema governado. A auditoria de 2026-08-14 invalidou a
+conclusão anteriormente atribuída à 002-A3: o commit `dd6d632` é evidência
+insuficiente e a migration `0007` atual é inválida até substituição. A iniciativa
+está decomposta nas sub-specs executáveis em `docs/sdd/002/`, mas esta SPEC
 agregadora não pode mudar para `PRONTA_PARA_IMPLEMENTAR` ou `CONCLUIDA` enquanto
-decisões críticas e incrementos permanecerem abertos. As decisões próprias de
-persistência da 002-A foram registradas e esse incremento está
-`PRONTA_PARA_IMPLEMENTAR`; 002-B–G mantêm o estado `BLOQUEADA`. Esta revisão é apenas
-documental e não autoriza código, dependências, migrations físicas, produção ou
-interface.
+decisões críticas e incrementos permanecerem abertos. A 002-A permanece
+`EM_IMPLEMENTACAO`, com 002-A3 `EM_CORRECAO`; o estado de 002-A4, de cada
+incremento 002-B–G e da SPEC 003 permanece `BLOQUEADA`. Esta revisão não
+autoriza código, dependências, migrations físicas, produção ou interface.
 
 ## 1. Contexto
 
@@ -80,8 +82,9 @@ Definir e, em execuções futuras explicitamente autorizadas, entregar de forma 
 - ADR 0004 — `ACCEPTED`; Kysely nos adapters de infraestrutura, domínio independente e migrations imutáveis com checksum SHA-256;
 - ADR 0005 — `ACCEPTED`; sessão opaca persistida no servidor, sem refresh token na aplicação web inicial;
 - ADR 0006 — `ACCEPTED`; identidade global, membership multiempresa, RBAC e
-  isolamento em profundidade com a mecânica RLS transacional validada no
-  PostgreSQL 14 e aceita humanamente.
+  isolamento em profundidade com mecânica RLS escolhida a partir de spike
+  experimental no PostgreSQL 14; a implementação definitiva continua sujeita
+  às fitness functions da ADR.
 
 ### 4.4 Decisões humanas registradas em 2026-07-18
 
@@ -106,7 +109,11 @@ Definir e, em execuções futuras explicitamente autorizadas, entregar de forma 
   dinheiro ou `numeric` para `number`;
 - migrations como fonte de verdade e futuro `db:verify` fail-closed para histórico,
   checksums e objetos críticos do catálogo PostgreSQL;
-- SPEC 002-A em `PRONTA_PARA_IMPLEMENTAR`, sem implementação nesta revisão;
+
+### 4.5 Estado reconciliado pela auditoria de 2026-08-14
+
+- SPEC 002-A em `EM_IMPLEMENTACAO`, com 002-A1/002-A2 concluídas e 002-A3 em
+  correção após auditoria;
 - SPEC 002-B e posteriores mantêm o estado `BLOQUEADA`;
 - SPEC 003 mantida bloqueada.
 
@@ -159,7 +166,7 @@ Definir e, em execuções futuras explicitamente autorizadas, entregar de forma 
 - exclusão física ou anonimização de usuários e empresas;
 - integração com PostgreSQL de produção;
 - qualquer implementação fora de uma sub-spec explicitamente
-  `PRONTA_PARA_IMPLEMENTAR`, ativa e autorizada para execução.
+  pronta ou em correção, ativa e autorizada para o escopo exato da execução.
 
 ## 8. Linguagem ubíqua e bounded contexts
 
@@ -641,12 +648,13 @@ Regras:
 - SQLite não substitui esses testes.
 
 O spike descartável em `spikes/postgres-rls`, documentado em
-`docs/qa/spikes/spec-002-postgres-rls.md`, comprovou tecnicamente esse mecanismo
-com pool, reuso da mesma conexão, 40 transações concorrentes, IDOR, filtros
-independentes no repository e separação entre os planos de tenant e plataforma.
-O responsável aceitou essa mecânica em 2026-07-18. O resultado não substitui
-membership, RBAC, autorização da aplicação ou filtros dos repositories e não
-libera implementação.
+`docs/qa/spikes/spec-002-postgres-rls.md`, produziu evidência experimental desse
+mecanismo com pool, reuso da mesma conexão, 40 transações concorrentes, IDOR,
+filtros independentes no repository e separação entre os planos de tenant e
+plataforma. O responsável aceitou a direção arquitetural em 2026-07-18. O
+resultado não é implementação definitiva, não substitui membership, RBAC,
+autorização da aplicação ou filtros dos repositories e não satisfaz sozinho o
+gate da 002-A3.
 
 A credencial da role tenant é um secret restrito ao backend: ela consegue
 definir outro UUID por `set_config`, portanto o servidor precisa derivar e
@@ -670,6 +678,12 @@ infraestrutura de integridade e o schema inicial de identidade/tenancy. Roles,
 grants, RLS, repositories, sessões, RBAC e migrations posteriores permanecem
 não implementados. As migrations experimentais dos spikes usam somente objetos
 `spike_*`, foram revertidas e não definem o schema real.
+
+O arquivo atual
+`packages/database/src/migrations/0007_setup_roles_and_rls.mjs`, introduzido em
+`dd6d632`, não faz parte da sequência governada de migrations e é considerado
+inválido até substituição. Sua presença no Git não comprova aplicação, roles,
+grants, policies ou isolamento definitivo.
 
 ### 18.1 Incremento 002-A — infraestrutura, identidade e tenancy inicial
 
@@ -794,7 +808,8 @@ bloqueada e só começa após os gates anteriores.
 ### SPEC 002-A — Persistência e migrations de identidade
 
 - **Documento:** `docs/sdd/002/002-a-persistencia-migrations.md`.
-- **Estado:** `PRONTA_PARA_IMPLEMENTAR`.
+- **Estado:** `EM_IMPLEMENTACAO`; 002-A1 `CONCLUIDA`, 002-A2 `CONCLUIDA`,
+  002-A3 `EM_CORRECAO` e 002-A4 `BLOQUEADA`.
 - **Entrada:** ADRs 0004/0006 e spikes aceitos; decisões críticas de normalização
   de e-mail, checksum, tipos e detecção de drift registradas.
 - **Entrega:** adapter Kysely, migrations/checksum, tipos, schema inicial de
@@ -950,7 +965,8 @@ Com empresas A e B, usuários distintos e um usuário com duas memberships:
 - [x] ADR 0005 aceita por decisão humana em 2026-07-18.
 - [x] ADR 0006 aceita por decisão humana em 2026-07-18.
 - [x] Spike de persistência com Kysely concluído e aceito no PostgreSQL 14.
-- [x] Spike de RLS concluído e mecânica aceita humanamente no PostgreSQL 14.
+- [x] Spike experimental de RLS concluído e direção arquitetural aceita
+  humanamente no PostgreSQL 14; isso não comprova a implementação definitiva.
 - [x] Associação multiempresa por `Membership` e empresa ativa validada no servidor aprovadas.
 - [ ] Matriz inicial de permissões e delegação aprovada.
 - [x] `superadmin` separado dos papéis empresariais e sem bypass implícito de tenant.
@@ -990,9 +1006,12 @@ Com empresas A e B, usuários distintos e um usuário com duas memberships:
 
 Nenhum rollout é autorizado por esta revisão. Quando houver autorização futura:
 
-1. obter autorização de implementação e entregar a 002-A conforme seu documento;
-2. validar a 002-A e então entregar 002-B a 002-G sequencialmente, aplicando a mecânica RLS
-   aceita no schema definitivo;
+1. corrigir exclusivamente a 002-A3 conforme a autorização registrada no
+   controlador, substituindo a migration `0007` inválida e produzindo as
+   evidências faltantes;
+2. concluir e validar a 002-A antes de considerar 002-A4 ou entregar 002-B a
+   002-G sequencialmente, aplicando a decisão arquitetural de RLS no schema
+   definitivo;
 3. aplicar migrations por estratégia expandir/backfill/validar/contrair em ambiente não produtivo;
 4. criar catálogo de permissões por seed determinística;
 5. executar bootstrap em ambiente isolado e comprovar revogação do material inicial;
@@ -1029,14 +1048,14 @@ Não haverá sincronização silenciosa de credenciais do legado nem conexão co
 | Papéis | `superadmin` global separado de `admin`/`staff` empresariais | planos de plataforma e tenant permanecem distintos |
 | Autorização | negação por padrão | ausência de permissão sempre falha fechada |
 | Superadmin e tenant | nenhum bypass implícito | acesso empresarial exige contexto e autorização explícitos |
-| Evidência de isolamento | SQLite é insuficiente | validação final ocorre no PostgreSQL 14 |
-| RLS PostgreSQL | role não-owner/`NOSUPERUSER`/`NOBYPASSRLS`, `ENABLE` + `FORCE`, `USING` + `WITH CHECK` e `set_config(..., true)` transacional | encerra o gate técnico de isolamento, sem substituir autorização |
-| Planos de acesso | contexts, pools, roles e repositories tenant/plataforma separados | operações globais iteram tenants ou usam caminho global auditado |
+| Evidência de isolamento | SQLite é insuficiente | o spike PostgreSQL é evidência experimental; a validação final continua pendente na 002-A3 |
+| RLS PostgreSQL | role não-owner/`NOSUPERUSER`/`NOBYPASSRLS`, `ENABLE` + `FORCE`, `USING` + `WITH CHECK` e `set_config(..., true)` transacional | decisão arquitetural aceita; implementação definitiva não comprovada |
+| Planos de acesso | contexts, pools, roles e repositories tenant/plataforma devem ser separados | conformidade definitiva continua pendente na 002-A3 e nos incrementos aplicáveis |
 | Normalização de e-mail | persistir original e normalizado; trim, NFC, lowercase independente de locale e IDNA no domínio; preservar pontos e `+`; sem regra de provedor ou `citext` como fonte | autenticação e unicidade usam uma representação determinística e testável |
 | Checksum | SHA-256 sobre UTF-8 canonicalizado por `v1`, removendo BOM e normalizando quebras para LF; metadados completos e falha por divergência | migration aplicada é imutável e a API não executa migrations no startup |
 | Tipos | `MoneyDecimal`/`BigInt` escala 4, mappings explícitos de decimal, UUID, timestamp UTC e JSON validado | `numeric` nunca vira `number` e tipos de infraestrutura não escapam ao domínio |
 | Drift | migrations são a fonte de verdade; futuro `db:verify` verifica histórico, checksums e catálogo PostgreSQL sem corrigir automaticamente | drift falha e sua correção exige nova migration |
-| Controlador | 002-A `PRONTA_PARA_IMPLEMENTAR` e próxima spec ativa; SPEC 002 em especificação; 002-B–G e 003 bloqueadas | esta revisão não implementa código; somente a próxima execução explicitamente autorizada pode iniciar a 002-A |
+| Controlador | 002-A `EM_IMPLEMENTACAO`; A1/A2 concluídas, A3 em correção, A4 bloqueada; SPEC 002 em especificação; 002-B–G e 003 bloqueadas | somente a correção da 002-A3 está autorizada como próxima execução |
 
 ### 25.2 Dúvidas e decisões restantes
 
@@ -1061,7 +1080,7 @@ Não haverá sincronização silenciosa de credenciais do legado nem conexão co
 | Risco | Impacto | Mitigação proposta |
 |---|---|---|
 | filtro de tenant esquecido | vazamento crítico | `TenantContext` obrigatório, FK composta, RLS e testes negativos |
-| RLS mal configurada no pool | vazamento entre requisições | mecânica validada no spike, transação + configuração local, role sem bypass e fitness functions concorrentes |
+| RLS mal configurada no pool | vazamento entre requisições | experimento do spike orienta o desenho; a 002-A3 deve comprovar transação, configuração local, role sem bypass e fitness functions concorrentes no schema definitivo |
 | credencial da role tenant exposta | atacante pode definir UUID arbitrário em `set_config` | secret exclusivo do backend, menor privilégio, rotação e empresa validada antes da transação |
 | topologia futura divergir do spike | comportamento/performance com PgBouncer ou failover não comprovados | pendência separada e testes próprios antes de pré-produção |
 | claims/permissões obsoletas | elevação após revogação | sessão servidor, versão de autorização e invalidação imediata |
@@ -1078,14 +1097,14 @@ Não haverá sincronização silenciosa de credenciais do legado nem conexão co
 ## 27. Estado de prontidão e próximo gate
 
 A decomposição A–G está registrada em `docs/sdd/002/` e esta SPEC permanece o
-agregador da iniciativa. As ADRs 0004, 0005 e 0006 foram aceitas; os spikes de
-persistência e RLS foram concluídos no PostgreSQL 14 e a mecânica RLS foi aceita
-humanamente. O gate técnico de isolamento está encerrado.
+agregador da iniciativa. As ADRs 0004, 0005 e 0006 seguem aceitas. Os spikes de
+persistência e RLS permanecem válidos apenas como evidência experimental para
+as decisões arquiteturais; não comprovam o RLS definitivo.
 
 A iniciativa continua **não pronta para implementação integral** e a SPEC 002
-permanece `EM_ESPECIFICACAO`. As decisões de normalização de e-mail, checksum,
-tipos e detecção de drift encerraram os últimos bloqueios críticos próprios da
-002-A, que passa a `PRONTA_PARA_IMPLEMENTAR`. A pendência futura de performance
-RLS, PgBouncer e failover permanece aberta sem bloquear esse primeiro incremento.
-002-B–G e a SPEC 003 mantêm o estado `BLOQUEADA`; nenhum deles avança sem concluir os
-gates anteriores e receber autorização humana explícita.
+permanece `EM_ESPECIFICACAO`. A 002-A está `EM_IMPLEMENTACAO`: 002-A1 está
+`CONCLUIDA`, 002-A2 está `CONCLUIDA`, 002-A3 está `EM_CORRECAO` e 002-A4 está
+`BLOQUEADA`. A auditoria de 2026-08-14 superou a alegação de conclusão registrada após
+`dd6d632`; a migration `0007` atual é inválida até substituição. A próxima
+execução autorizada é exclusivamente a correção da 002-A3. 002-B–G e a SPEC 003
+mantêm, cada uma, o estado `BLOQUEADA` e não avançam automaticamente.

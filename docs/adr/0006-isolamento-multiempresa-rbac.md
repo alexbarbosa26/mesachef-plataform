@@ -8,19 +8,37 @@ ACCEPTED
 
 2026-07-18
 
+## Nota de conformidade posterior — auditoria de 2026-08-14
+
+Esta ADR permanece `ACCEPTED` como decisão arquitetural. A auditoria distingue
+formalmente a validade do experimento da conformidade da implementação:
+
+| Item | Estado atual |
+|---|---|
+| decisão arquitetural de RLS | `ACCEPTED` |
+| spike `spec-002-postgres-rls.md` | evidência experimental válida |
+| implementação definitiva da 002-A3 | `EM_CORRECAO`; não comprovada |
+| commit `dd6d632` | evidência insuficiente para concluir a 002-A3 |
+| migration `0007` atual | inválida até substituição no fluxo governado |
+
+Nenhuma afirmação histórica de RLS validada no schema definitivo permanece
+vigente. A próxima execução autorizada é exclusivamente a correção da 002-A3;
+002-A4, 002-B e a SPEC 003 permanecem bloqueadas.
+
 ## Registro da decisão humana
 
 - **Decisor:** responsável do projeto, por instruções explícitas em 2026-07-18.
 - **Decisão:** aceitar identidade global com associação muitos-para-muitos por `Membership`, empresa ativa determinada e validada no servidor, papéis globais separados dos empresariais e autorização com negação por padrão.
 - **Superadmin:** não existe bypass implícito de tenant; qualquer acesso empresarial exige contexto e autorização explícitos.
 - **Persistência:** SQLite pode apoiar desenvolvimento, mas não constitui evidência suficiente de isolamento multiempresa.
-- **RLS:** a defesa em profundidade e sua mecânica concreta foram aceitas após o spike PostgreSQL 14 documentado em `docs/qa/spikes/spec-002-postgres-rls.md`.
-- **Efeito:** o gate técnico de RLS foi encerrado. Esta ADR orienta implementações futuras, mas não autoriza criar policies, migrations, papéis de banco ou código nesta execução.
+- **RLS:** a defesa em profundidade e sua mecânica concreta foram escolhidas a partir do spike experimental PostgreSQL 14 documentado em `docs/qa/spikes/spec-002-postgres-rls.md`.
+- **Efeito:** o gate experimental de escolha da mecânica foi encerrado. O gate de conformidade da implementação definitiva permanece aberto na 002-A3 e exige todas as fitness functions desta ADR.
 
 ## Aceite humano pós-spike PostgreSQL RLS
 
-As decisões abaixo substituem o caráter candidato da mecânica de RLS, sem
-generalizar a evidência para produção ou para cenários não testados:
+As decisões abaixo substituem o caráter candidato do desenho de RLS, sem
+converter a evidência experimental em implementação definitiva nem generalizá-la
+para produção ou para cenários não testados:
 
 1. PostgreSQL RLS é defesa em profundidade e não substitui RBAC nem autorização da aplicação.
 2. Toda tabela tenant-owned usa `ENABLE ROW LEVEL SECURITY` e `FORCE ROW LEVEL SECURITY`.
@@ -36,13 +54,13 @@ generalizar a evidência para produção ou para cenários não testados:
 12. O contexto local desaparece após `commit` ou `rollback` antes da conexão voltar ao pool.
 13. A credencial da aplicação é um segredo de backend, pois sua role consegue definir um UUID de contexto por `set_config`; o servidor continua responsável por derivar e validar a empresa ativa.
 14. RLS não substitui validação de usuário, empresa, membership, papel ou permissão.
-15. O spike comprovou ausência de vazamento no pool e isolamento sob concorrência entre tenants no escopo executado.
+15. O spike observou experimentalmente ausência de vazamento no pool e isolamento sob concorrência entre tenants no escopo descartável executado.
 16. Testes com a role real de runtime e PostgreSQL 14 são fitness functions obrigatórias da implementação definitiva.
 17. Performance, PgBouncer, carga prolongada e failover não foram validados; ficam fora do escopo inicial e registrados como riscos futuros separados.
 
-O aceite acima encerra apenas o gate técnico de isolamento. Não declara a SPEC
-002-A pronta, não autoriza implementação e não resolve decisões de schema,
-migrations, identidade ou operação ainda abertas.
+O aceite acima encerra apenas o gate experimental de escolha arquitetural. Não
+declara conformidade da implementação definitiva, não conclui a 002-A3 e não
+resolve decisões de schema, migrations, identidade ou operação ainda abertas.
 
 ## Contexto
 
@@ -225,7 +243,8 @@ Regras arquiteturais:
 
 Além dos filtros obrigatórios em repository, adotar RLS como defesa em
 profundidade para toda tabela tenant-owned no PostgreSQL 14. A mecânica
-definitiva, validada no spike, é:
+arquitetural escolhida a partir do spike experimental — e ainda sujeita à
+validação definitiva no schema governado — é:
 
 - owner das tabelas sem login de runtime e role comum distinta, explicitamente `NOSUPERUSER` e `NOBYPASSRLS`;
 - `ENABLE ROW LEVEL SECURITY` e `FORCE ROW LEVEL SECURITY` em cada tabela tenant-owned;

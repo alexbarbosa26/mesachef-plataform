@@ -13,6 +13,23 @@ só; os gates de readiness pertencem à SPEC 002-A e ao `EXECUTAR.md`.
 
 2026-07-18
 
+## Nota de conformidade posterior — auditoria de 2026-08-14
+
+Esta ADR permanece `ACCEPTED`; a auditoria não altera a escolha de Kysely, a
+governança de migrations ou os limites arquiteturais. Ela corrige, porém, a
+leitura de conformidade da 002-A3:
+
+- o spike de RLS continua válido somente como evidência experimental e é regido
+  pela ADR 0006;
+- o commit `dd6d632` não constitui evidência suficiente de implementação
+  definitiva da 002-A3;
+- o arquivo atual
+  `packages/database/src/migrations/0007_setup_roles_and_rls.mjs` não integra a
+  sequência governada e é considerado inválido até substituição;
+- nenhuma conclusão de roles, grants, pools ou RLS definitivo pode ser derivada
+  do aceite desta ADR ou daquele commit;
+- a próxima execução autorizada é exclusivamente a correção da 002-A3.
+
 ## Registro da decisão humana
 
 ### Proposição e gate originais
@@ -184,8 +201,9 @@ Esta ADR não define o schema físico da SPEC 002. Seu aceite não autoriza inst
 15. Divergência entre o conteúdo atual e o checksum registrado de uma migration aplicada causa falha fechada.
 16. Migrations são executadas como etapa separada e explicitamente controlada de deploy.
 17. A API não procura nem executa migrations automaticamente ao iniciar.
-18. O spike de RLS foi concluído e aceito; sua mecânica passa a ser regida pela
-    ADR 0006 e não bloqueia mais a readiness da 002-A.
+18. O spike de RLS foi concluído e aceito como evidência experimental; sua
+    mecânica passa a ser regida pela ADR 0006, sem comprovar a implementação
+    definitiva nem encerrar o gate de aceite da 002-A3.
 
 Regras complementares:
 
@@ -359,9 +377,11 @@ fitness functions desta ADR.
 - [x] execução de migrations separada do startup da API decidida;
 - [x] aceite humano registrado.
 
-O spike de RLS foi concluído e aceito na ADR 0006. Não resta gate crítico desta
-ADR para a readiness documental da SPEC 002-A; implementação e migrations
-continuam dependentes de execução própria autorizada.
+O spike de RLS foi concluído e aceito na ADR 0006 como experimento. Não resta
+gate crítico desta ADR para a escolha da estratégia de persistência, mas a
+conformidade de roles, grants, pools e RLS no schema definitivo continua aberta
+na 002-A3. A auditoria de 2026-08-14 substitui qualquer leitura anterior de que
+o commit `dd6d632` teria satisfeito esse gate.
 
 ## Quando revisar
 
